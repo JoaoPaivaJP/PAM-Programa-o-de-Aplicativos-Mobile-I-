@@ -1,0 +1,332 @@
+Ver.js:
+
+import React, { useEffect, useState } from "react";
+import { Text, View, FlatList, Button, TextInput } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { supabase } from "../supabase";
+import { useNavigation } from "@react-navigation/native";
+
+export default function Ver() {
+  const nav = useNavigation();
+  const [clientes, setClientes] = useState([]);
+  const [excluido, setExcluido] = useState(0);
+  const [busca, setBusca] = useState('');
+
+  const buscarDados = async (termo = '') => {
+
+    let query = supabase.from('Clientes').select('*');
+
+    if (termo !== '') {
+      query = query.ilike('nome', `%${termo}%`);
+    }
+
+    const { data, error } = await query.order('nome', {
+      ascending: true
+    });
+
+    if (!error) setClientes(data);
+  };
+
+  useEffect(() => {
+    const unsubscribe = nav.addListener('focus', () => {
+      setBusca('');
+
+      buscarDados();
+    });
+
+    buscarDados();
+    return unsubscribe;
+  }, [nav, excluido]);
+
+  const excluir = async (id) => {
+    const { error } = await supabase.from('Clientes').delete().eq
+      ('id', id);
+
+    if (!error) {
+      setExcluido(prev => prev + 1);
+    } else {
+      alert("Erro ao excluir no banco de dados.");
+    }
+  };
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1 }}>
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingVertical: 10,
+            flexDirection: "row",
+          }}
+        >
+          <TextInput
+            placeholder="Buscar por nome..."
+            style={{ 
+              borderWidth: 1, 
+              borderColor: '#ccc', 
+              width: '80%', 
+              padding: 5 
+            }}
+            value={busca}
+            onChangeText={setBusca}
+          />
+          <Button title="Buscar" onPress={() => buscarDados(busca)} />
+
+          <Text
+            style={{
+              fontSize: 22,
+              fontWeight: "bold",
+              marginRight: 10,
+            }}
+          >
+            Clientes
+          </Text>
+          <Button
+            title="Novo Cliente"
+            onPress={() => nav.navigate("Cadastro")}
+          />
+        </View>
+        <FlatList
+          data={clientes}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={({ item }) => (
+            <View
+              style={{
+                padding: 20,
+                borderBottomWidth: 1,
+                borderColor: "#eee",
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <View>
+                <Text style={{ fontSize: 18 }}>{item.nome}</Text>
+                <Text>E-mail: {item.email}</Text>
+              </View>
+              <Button title="Excluir" onPress={() => excluir(item.id)} color="#FF3B30" />
+            </View>
+          )}
+        />
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+Editar.js:
+
+import { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { supabase } from '../supabase';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import FormCliente from '../componentes/FormCliente';
+
+export default function Editar() {
+
+    const nav = useNavigation();
+    const route = useRoute();
+    const { id, nomeAntigo, emailAntigo } = route.params;
+    const [nome, setNome] = useState(nomeAntigo); 
+    const [email, setEmail] = useState(emailAntigo); 
+    async function salvar() {
+        if (nome === '' || email === '') {
+            alert('Por favor, preencha nome e e-mail.');
+            return;
+        }
+        const { error } = await supabase
+            .from('Clientes')
+            .update({ nome: nome, email: email }) 
+            .eq('id', id); 
+        if (!error) { nav.goBack(); } else {
+            alert('Erro ao salvar: ' + error.message);
+        }
+    }
+
+    return (
+        <SafeAreaProvider style={styles.container}>
+            <SafeAreaView style={styles.body}>
+                <FormCliente
+                    nome={nome}
+                    setNome={setNome}
+                    email={email}
+                    setEmail={setEmail}
+                    aoSalvar={salvar}
+                    tituloBotao="Salvar Alterações"
+                />
+            </SafeAreaView></SafeAreaProvider>
+        );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1, 
+        backgroundColor: '#fff',
+        alignItems: 'center', 
+        paddingTop: 50, 
+        flexDirection: 'row',
+        alignItems: 'flex-start', justifyContent: 'center'
+    },
+
+    body: { 
+        flex: 1, 
+        flexDirection: 'column', 
+        alignItems: 'center', 
+        justifyContent: 'center' 
+    }
+});
+
+Criar.js:
+
+import { useState } from 'react';
+import { StyleSheet, Alert } from 'react-native';
+import { supabase } from '../supabase';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+
+import FormCliente from '../componentes/FormCliente';
+export default function Criar() {
+
+    const nav = useNavigation();
+    const [nome, setNome] = useState('');
+    const [email, setEmail] = useState('');
+
+    async function salvar() {
+
+        if (nome === '' || email === '') {
+            Alert.alert('Aviso', 'Por favor, preencha nome e e-mail.');
+            return;
+        }
+
+        const { error } = await supabase
+            .from('Clientes')
+            .insert([{ nome: nome, email: email }]);
+
+        if (!error) {
+            setNome('');
+            setEmail('');
+            nav.goBack();
+        } else {
+            Alert.alert('Erro', 'Erro ao salvar: ' + error.message);
+        }
+    }
+
+    return (
+        <SafeAreaProvider style={styles.container}>
+            <SafeAreaView style={styles.body}>
+                <FormCliente
+                    nome={nome}
+                    setNome={setNome}
+                    email={email}
+                    setEmail={setEmail}
+                    aoSalvar={salvar}
+                    tituloBotao="Cadastrar"
+                />
+            </SafeAreaView>
+        </SafeAreaProvider>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: { 
+        flex: 1, 
+        backgroundColor: '#fff' 
+    },
+
+    body: { 
+        flex: 1, 
+        alignItems: 'center', 
+        justifyContent: 'center' 
+    }
+});
+
+FormCliente:
+
+import { Text, Button, StyleSheet, TextInput, View } from 'react-native';
+
+export default function FormCliente({ nome, setNome, email, setEmail, aoSalvar, tituloBotao }) {
+
+    return (
+        <View style={styles.formContainer}>
+            <Text style={styles.label}>Nome:</Text>
+            <TextInput style={styles.input} placeholder="Digite o nome" value={nome} onChangeText={setNome} />
+            <Text style={styles.label}>E-mail:</Text>
+            <TextInput style={styles.input} placeholder="Digite o e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+            <Button title={tituloBotao} onPress={aoSalvar} />
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    formContainer:{ 
+        width: '100%', 
+        alignItems: 'center' 
+    },
+
+    input: { 
+        borderWidth: 1, 
+        borderColor: ' #ccc', 
+        width: '80%', 
+        padding: 12,
+        marginBottom: 15, 
+        borderRadius: 5 
+    },
+
+    label: { 
+        textAlign: 'left', 
+        width: '78%', 
+        paddingBottom: 3 
+    }
+});
+
+supabase.js:
+
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = 'https://aqtmsrremnvmnljqrseu.supabase.co';
+
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxdG1zcnJlbW52bW5sanFyc2V1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2MDA1NTQsImV4cCI6MjEwODE3NjU1NH0.kTeMvAfx7wpyNsAGGp1x3TwXsfulxcwnUMU5jaO_Aqc'; // Substituir pela chave anônima do seu banco Supabase
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+App.js:
+
+import { NavigationContainer } from '@react-navigation/native';
+import Ver from './fonte/telas/Ver';
+import Criar from './fonte/telas/Criar';
+import Editar from './fonte/telas/Editar';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+const Stack = createNativeStackNavigator();
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator>
+        <Stack.Screen
+          name="Clientes"
+          component={Ver}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="Cadastro"
+          component={Criar}
+          options={{
+            title: 'Cadastrar Cliente',
+            headerStyle: { backgroundColor: '#3355aa' },
+            headerTintColor: '#fff'
+          }}
+        />
+        <Stack.Screen
+          name="Editar"
+          component={Editar}
+          options={{
+            title: 'Modificar Cliente',
+            headerStyle: { backgroundColor: '#3355aa' },
+            headerTintColor: '#fff'
+          }}
+        />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
