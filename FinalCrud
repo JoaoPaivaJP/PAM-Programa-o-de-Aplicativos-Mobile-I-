@@ -1,117 +1,154 @@
 Ver.js:
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View, FlatList, Button, TextInput } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../supabase";
 import { useNavigation } from "@react-navigation/native";
 
 export default function Ver() {
-  const nav = useNavigation();
-  const [clientes, setClientes] = useState([]);
-  const [excluido, setExcluido] = useState(0);
-  const [busca, setBusca] = useState('');
+    const nav = useNavigation();
+    const [clientes, setClientes] = useState([]);
+    const [excluido, setExcluido] = useState(0);
+    const [busca, setBusca] = useState('');
 
-  const buscarDados = async (termo = '') => {
+    const buscarDados = async (termo = '') => {
 
-    let query = supabase.from('Clientes').select('*');
+        let query = supabase.from('Clientes').select('*');
 
-    if (termo !== '') {
-      query = query.ilike('nome', `%${termo}%`);
-    }
+        if (termo !== '') {
+            query = query.ilike('nome', `%${termo}%`);
+        }
 
-    const { data, error } = await query.order('nome', {
-      ascending: true
-    });
+        const { data, error } = await query.order('nome', {
+            ascending: true
+        });
 
-    if (!error) setClientes(data);
-  };
+        if (!error) setClientes(data);
+    };
 
-  useEffect(() => {
-    const unsubscribe = nav.addListener('focus', () => {
-      setBusca('');
+    useEffect(() => {
+        const unsubscribe = nav.addListener('focus', () => {
+            setBusca('');
 
-      buscarDados();
-    });
+            buscarDados();
+        });
 
-    buscarDados();
-    return unsubscribe;
-  }, [nav, excluido]);
+        buscarDados();
+        return unsubscribe;
+    }, [nav, excluido]);
 
-  const excluir = async (id) => {
-    const { error } = await supabase.from('Clientes').delete().eq
-      ('id', id);
+    const excluir = async (id) => {
+        const { error } = await supabase.from('Clientes').delete().eq
+            ('id', id);
 
-    if (!error) {
-      setExcluido(prev => prev + 1);
-    } else {
-      alert("Erro ao excluir no banco de dados.");
-    }
-  };
+        if (!error) {
+            setExcluido(prev => prev + 1);
+        } else {
+            alert("Erro ao excluir no banco de dados.");
+        }
+    };
 
-  return (
-    <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View
-          style={{
-            paddingHorizontal: 20,
-            paddingVertical: 10,
-            flexDirection: "row",
-          }}
-        >
-          <TextInput
-            placeholder="Buscar por nome..."
-            style={{ 
-              borderWidth: 1, 
-              borderColor: '#ccc', 
-              width: '80%', 
-              padding: 5 
-            }}
-            value={busca}
-            onChangeText={setBusca}
-          />
-          <Button title="Buscar" onPress={() => buscarDados(busca)} />
+    return (
+        <SafeAreaProvider>
+            <SafeAreaView style={{ flex: 1 }}>
+                <View
+                    style={{
+                        paddingHorizontal: 20,
+                        paddingVertical: 10,
+                        flexDirection: "row",
+                        columnGap: 10
+                    }}
+                >
+                    <TextInput
+                        placeholder="Buscar por nome..."
+                        style={{
+                            borderWidth: 1,
+                            borderColor: '#ccc',
+                            width: '80%',
+                            padding: 5
+                        }}
+                        value={busca}
+                        onChangeText={setBusca}
+                    />
+                    <Button title="Buscar" onPress={() => buscarDados(busca)} />
+                </View>
+                <View style={{
+                    paddingHorizontal: 20,
+                    paddingVertical: 10,
+                    flexDirection: 'row'
+                }}>
+                    <Text style={{
+                        fontSize: 22, fontWeight:
+                            'bold', marginRight: 10
+                    }}>Clientes</Text>
+                    <Button title="Novo Cliente" onPress={() =>
+                        nav.navigate('Cadastro')} />
+                </View>
+                <Text
+                    style={{
+                        fontSize: 22,
+                        fontWeight: "bold",
+                        marginRight: 10,
+                    }}
+                >
+                    Clientes
+                </Text>
+                <Button
+                    title="Novo Cliente"
+                    onPress={() => nav.navigate("Cadastro")}
+                />
+                <FlatList
+                    data={clientes}
+                    keyExtractor={(item) => item.id.toString()}
+                    renderItem={({ item }) => (
+                        <View style={{
+                            padding: 20,
+                            borderBottomWidth: 1,
+                            borderColor: '#999',
+                            flexDirection: 'column',
+                            alignItems: 'flex-start'
+                        }}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={{
+                                    fontSize: 18,
+                                    fontWeight: '500'
+                                }}>{item.nome}
+                                </Text>
+                                <Text style={{
+                                    color: '#666'
+                                }}>{item.email}</Text>
+                            </View>
 
-          <Text
-            style={{
-              fontSize: 22,
-              fontWeight: "bold",
-              marginRight: 10,
-            }}
-          >
-            Clientes
-          </Text>
-          <Button
-            title="Novo Cliente"
-            onPress={() => nav.navigate("Cadastro")}
-          />
-        </View>
-        <FlatList
-          data={clientes}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => (
-            <View
-              style={{
-                padding: 20,
-                borderBottomWidth: 1,
-                borderColor: "#eee",
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <View>
-                <Text style={{ fontSize: 18 }}>{item.nome}</Text>
-                <Text>E-mail: {item.email}</Text>
-              </View>
-              <Button title="Excluir" onPress={() => excluir(item.id)} color="#FF3B30" />
-            </View>
-          )}
-        />
-      </SafeAreaView>
-    </SafeAreaProvider>
-  );
+                            <View style={{
+                                flexDirection: 'row',
+                                marginTop: 10,
+                                columnGap: 10,
+                                justifyContent: 'flex-end',
+                                width: '100%'
+                            }}>
+                                <Button
+                                    title="Editar"
+                                    onPress={() => nav.navigate('Editar', {
+                                        id: item.id,
+                                        nomeAntigo: item.nome,
+                                        emailAntigo: item.email
+                                    })}
+                                />
+                                <Button
+                                    title="Excluir"
+                                    onPress={() => excluir(item.id)}
+                                    color="#FF3B30"
+                                />
+                            </View>
+                        </View>
+                    )}
+                />
+            </SafeAreaView>
+        </SafeAreaProvider>
+    );
 }
+
 
 Editar.js:
 
